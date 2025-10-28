@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>S&P 500 Trading Strategy Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background: linear-gradient(135deg, #111827 0%, #1f2937 100%);
+      min-height: 100vh;
+      color: #e5e7eb;
+    }
+    .container {
+      background: #1e293b;
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      margin-bottom: 20px;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      font-size: 2.5em;
+      color: #38bdf8;
+    }
+    .input-group {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    .input-field {
+      display: flex;
+      flex-direction: column;
+    }
+    label {
+      font-weight: bold;
+      margin-bottom: 5px;
+      color: #f1f5f9;
+    }
+    input {
+      padding: 12px;
+      border: 2px solid #334155;
+      border-radius: 8px;
+      font-size: 16px;
+      background: #0f172a;
+      color: white;
+    }
+    button {
+      background: linear-gradient(45deg, #38bdf8, #0ea5e9);
+      color: white;
+      padding: 15px 30px;
+      border: none;
+      border-radius: 8px;
+      font-size: 18px;
+      cursor: pointer;
+      margin: 10px;
+    }
+    .results {
+      background: #0f172a;
+      padding: 20px;
+      border-radius: 10px;
+      margin-top: 20px;
+      border-left: 5px solid #38bdf8;
+    }
+    .chart-container {
+      position: relative;
+      margin: 20px auto 0 auto;
+      height: 700px;
+      width: 100%;
+      max-width: 1000px;
+      background: #1e293b;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+    }
+    #performanceChart {
+      width: 100% !important;
+      height: 100% !important;
+    }
+    .chart-overlay {
+      position: absolute;
+      pointer-events: none;
+      z-index: 1;
+      font-size: 16px;
+      font-weight: bold;
+    }
+    .top-left {
+      top: 10px;
+      left: 20px;
+      color: #22c55e;
+    }
+    .bottom-right {
+      bottom: 10px;
+      right: 20px;
+      color: #94a3b8;
+      font-weight: normal;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>📈 S&P 500 Trading Strategy Tracker</h1>
+
+  <p><strong>How it works:</strong> This simulates two strategies: (1) buy & hold the S&P 500, and (2) a trading strategy that sells after X positive days and waits Y days before re-entering. It uses realistic stock market behavior over 2000 trading days.</p>
+
+  <div class="input-group">
+    <div class="input-field">
+      <label for="startAmount">Starting Amount ($)</label>
+      <input type="number" id="startAmount" value="10000">
+    </div>
+    <div class="input-field">
+      <label for="positiveDays">Consecutive Positive Days</label>
+      <input type="number" id="positiveDays" value="3">
+    </div>
+    <div class="input-field">
+      <label for="waitDays">Days to Wait</label>
+      <input type="number" id="waitDays" value="5">
+    </div>
+  </div>
+
+  <button onclick="runSimulation()">🚀 Run Simulation</button>
+  <button onclick="resetSimulation()">🔄 Reset</button>
+
+  <div id="results" class="results" style="display:none;">
+    <p id="endingAmount" style="font-size: 1.2em; font-weight: bold; margin-bottom: 5px;"></p>
+    <p id="buyHoldAmount" style="font-size: 1.2em; font-weight: bold; margin-bottom: 10px;"></p>
+    <div class="chart-container">
+      <canvas id="performanceChart"></canvas>
+      <div class="chart-overlay top-left">📊 Live Market Sim</div>
+      <div class="chart-overlay bottom-right">Powered by S&P500 Logic™</div>
+    </div>
+  </div>
+</div>
+
+<script>
+let chartInstance = null;
+let marketReturns = [];
+
+window.onload = () => {
+  generateMarketReturns();
+};
+
+function generateMarketReturns() {
+  const dailyReturns = [];
+  const numDays = 2000;
+  const annualReturn = 0.10;
+  const annualStdDev = 0.15;
+  const dailyMean = annualReturn / 252;
+  const dailyStd = annualStdDev / Math.sqrt(252);
+
+  let seed = 42;
+  function randn_bm() {
+    const u = ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    const v = ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  for (let i = 0; i < numDays; i++) {
+    const daily = dailyMean + dailyStd * randn_bm();
+    dailyReturns.push(daily);
+  }
+
+  marketReturns = dailyReturns;
+}
+
+function runSimulation() {
+  const startAmount = parseFloat(document.getElementById('startAmount').value);
+  const positiveDays = parseInt(document.getElementById('positiveDays').value);
+  const waitDays = parseInt(document.getElementById('waitDays').value);
+
+  const buyHold = [startAmount];
+  const strategy = [startAmount];
+
+  let bhValue = startAmount;
+  let stratValue = startAmount;
+  let inMarket = true;
+  let posDayCount = 0;
+  let waitCounter = 0;
+
+  for (let i = 0; i < marketReturns.length; i++) {
+    const daily = marketReturns[i];
+    bhValue *= 1 + daily;
+    buyHold.push(bhValue);
+
+    if (inMarket) {
+      stratValue *= 1 + daily;
+      if (daily > 0) {
+        posDayCount++;
+      } else {
+        posDayCount = 0;
+      }
+      if (posDayCount >= positiveDays) {
+        inMarket = false;
+        waitCounter = waitDays;
+        posDayCount = 0;
+      }
+    } else {
+      waitCounter--;
+      if (waitCounter <= 0) {
+        inMarket = true;
+      }
+    }
+    strategy.push(stratValue);
+  }
+
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('endingAmount').textContent = `Ending Amount (Your Strategy): $${strategy[strategy.length - 1].toFixed(2)}`;
+  document.getElementById('buyHoldAmount').textContent = `Ending Amount (Buy & Hold): $${buyHold[buyHold.length - 1].toFixed(2)}`;
+
+  const ctx = document.getElementById('performanceChart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: strategy.map((_, i) => `Day ${i}`),
+      datasets: [
+        {
+          label: 'Your Strategy',
+          data: strategy,
+          borderColor: '#22c55e',
+          fill: false,
+          pointRadius: 0,
+          tension: 0.1
+        },
+        {
+          label: 'Just Holding S&P 500',
+          data: buyHold,
+          borderColor: '#ef4444',
+          fill: false,
+          pointRadius: 0,
+          tension: 0.1
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        tooltip: {
+          mode: 'index',
+          intersect: false,
+          callbacks: {
+            label: function (context) {
+              return `${context.dataset.label}: $${context.parsed.y.toFixed(2)}`;
+            }
+          }
+        },
+        title: {
+          display: true,
+          text: '📊 Strategy vs Buy & Hold (Simulated Market)',
+          color: '#f1f5f9',
+          font: { size: 18 }
+        },
+        legend: {
+          labels: {
+            color: '#cbd5e1'
+          }
+        }
+      },
+      interaction: {
+        mode: 'nearest',
+        axis: 'x',
+        intersect: false
+      },
+      scales: {
+        x: {
+          ticks: { color: '#94a3b8' }
+        },
+        y: {
+          ticks: {
+            color: '#94a3b8',
+            callback: value => `$${value.toFixed(0)}`
+          }
+        }
+      }
+    }
+  });
+}
+
+function resetSimulation() {
+  document.getElementById('startAmount').value = 10000;
+  document.getElementById('positiveDays').value = 3;
+  document.getElementById('waitDays').value = 5;
+  document.getElementById('results').style.display = 'none';
+  if (chartInstance) {
+    chartInstance.destroy();
+    chartInstance = null;
+  }
+}
+</script>
+</body>
+</html>
